@@ -7,7 +7,6 @@ async function review(page: Page) {
   await page.goto("/en");
   await page.getByLabel("Product name").fill("Preview test product");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Destination country").fill("Armenia");
   await page.getByLabel("Destination city").fill("Yerevan");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Full name").fill("Preview Customer");

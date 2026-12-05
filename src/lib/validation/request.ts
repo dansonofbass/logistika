@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { DESTINATION_COUNTRY } from "@/config/delivery";
 export const imageSchema = z.object({
   name: z.string().max(160),
   mime: z.enum(["image/jpeg", "image/png", "image/webp"]),
@@ -28,7 +29,7 @@ export const requestSchema = z
       )
       .min(1)
       .max(15),
-    country: text(),
+    country: z.literal(DESTINATION_COUNTRY),
     city: text(),
     address: z.string().max(500),
     date: z.string().refine((v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v)),

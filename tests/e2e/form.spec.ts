@@ -31,8 +31,8 @@ test("form, review and confirmed success", async ({ page }) => {
   await page.goto("/en");
   await page.getByLabel("Product name").fill("Pistachios");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Destination country").fill("Armenia");
   await page.getByLabel("Destination city").fill("Yerevan");
+  await expect(page.locator('input[name="country"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Full name").fill("Test Customer");
   await page
@@ -81,6 +81,7 @@ test("form, review and confirmed success", async ({ page }) => {
   ).toBeVisible();
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toEqual(attempts[1]);
+  expect(attempts[0]).toMatchObject({ country: "Armenia", city: "Yerevan" });
 });
 test("language switching keeps product and image data", async ({ page }) => {
   await page.goto("/en");

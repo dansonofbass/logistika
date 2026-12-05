@@ -84,7 +84,6 @@ try {
       .fill("LOGISTIKA INTEGRATION TEST — second item");
   }
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Destination country").fill("Armenia");
   await page.getByLabel("Destination city").fill("Yerevan");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Full name").fill("LOGISTIKA Integration Test");

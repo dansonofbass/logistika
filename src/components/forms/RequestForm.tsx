@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { requestSchema, type RequestData } from "@/lib/validation/request";
 import { prepareImage } from "@/lib/uploads/client";
 import { design } from "@/config/design";
+import { DESTINATION_COUNTRY } from "@/config/delivery";
 import { useChangeLanguage } from "./LocalizedRequest";
 import Footer from "@/components/layout/Footer";
 import SuccessScreen from "./SuccessScreen";
@@ -56,7 +57,7 @@ export default function RequestForm() {
       orderDate: "",
       website: "",
       products: [product()],
-      country: "",
+      country: DESTINATION_COUNTRY,
       city: "",
       address: "",
       date: "",
@@ -148,7 +149,7 @@ export default function RequestForm() {
       step === 0
         ? ["products"]
         : step === 1
-          ? ["country", "city", "address", "date", "urgency"]
+          ? ["city", "address", "date", "urgency"]
           : [
               "name",
               "business",
@@ -541,10 +542,7 @@ export default function RequestForm() {
                   )}
                   {!review && step === 1 && (
                     <>
-                      <div className="grid">
-                        {input("country", "country", "text", true)}
-                        {input("city", "city", "text", true)}
-                      </div>
+                      {input("city", "city", "text", true)}
                       {input("address", "address")}
                       {input("date", "date", "date")}
                       <fieldset>
@@ -654,9 +652,7 @@ export default function RequestForm() {
                           {t("edit")}
                         </button>
                       </div>
-                      <p>
-                        {values.country}, {values.city}
-                      </p>
+                      <p>{values.city}</p>
                       <p>{values.address}</p>
                       <p>
                         {t(values.urgency)} · {values.date || t("flexible")}
