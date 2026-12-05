@@ -17,12 +17,21 @@ if (
   );
   process.exit(1);
 }
-await mkdir("test-results", { recursive: true });
-const marker = "test-results/google-live-attempt.json";
+const testCase =
+  process.argv.find((arg) => arg.startsWith("--case="))?.split("=")[1] ??
+  "single";
+if (!["single", "multiple", "image"].includes(testCase))
+  throw Error("Unknown live verification case");
+await mkdir(".local-verification", { recursive: true });
+const marker = `.local-verification/google-${testCase}.json`;
 let attempt;
 try {
   attempt = JSON.parse(await readFile(marker, "utf8"));
-} catch {
+} catch (error) {
+  if (error.code !== "ENOENT")
+    throw Error(
+      "Saved attempt unreadable; refusing to generate a replacement key",
+    );
   attempt = { idempotencyKey: randomUUID() };
   await writeFile(marker, JSON.stringify(attempt, null, 2));
 }
@@ -56,20 +65,24 @@ try {
   await page
     .getByLabel("Product name")
     .fill("LOGISTIKA INTEGRATION TEST — DO NOT FULFILL");
-  await page.locator("input[type=file]").setInputFiles({
-    name: "logistika-test-reference.png",
-    mimeType: "image/png",
-    buffer: await sharp({
-      create: { width: 32, height: 24, channels: 3, background: "#cc3333" },
-    })
-      .png()
-      .toBuffer(),
-  });
-  await page.locator(".previews img").waitFor();
-  await page.getByRole("button", { name: "Add another product" }).click();
-  await page
-    .locator('input[name="products.1.name"]')
-    .fill("LOGISTIKA INTEGRATION TEST — second item");
+  if (testCase === "image") {
+    await page.locator("input[type=file]").setInputFiles({
+      name: "logistika-test-reference.png",
+      mimeType: "image/png",
+      buffer: await sharp({
+        create: { width: 32, height: 24, channels: 3, background: "#cc3333" },
+      })
+        .png()
+        .toBuffer(),
+    });
+    await page.locator(".previews img").waitFor();
+  }
+  if (testCase === "multiple") {
+    await page.getByRole("button", { name: "Add another product" }).click();
+    await page
+      .locator('input[name="products.1.name"]')
+      .fill("LOGISTIKA INTEGRATION TEST — second item");
+  }
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Destination country").fill("Armenia");
   await page.getByLabel("Destination city").fill("Yerevan");

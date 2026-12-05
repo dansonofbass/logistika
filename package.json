@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "branding": "node scripts/branding.mjs",
-    "verify:google": "node scripts/verify-google.mjs"
+    "verify:google": "node scripts/verify-google.mjs",
+    "diagnose:google": "tsx scripts/diagnose-google.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.0",

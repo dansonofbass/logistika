@@ -19,6 +19,6 @@ for locale,row in rows.items():
  output=Path(f'src/messages/{locale}.json')
  if output.exists():
   existing=json.loads(output.read_text(encoding='utf-8'))
-  for extra in ['confirmation','support','retry','replaceImage']:
+  for extra in ['confirmation','support','submission','retry','replaceImage']:
    if extra in existing:data[extra]=existing[extra]
  Path(f'src/messages/{locale}.json').write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')

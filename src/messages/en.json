@@ -104,5 +104,14 @@
     "tagline": "Personal sourcing. Thoughtful delivery.",
     "whatsappMessage": "Hello LOGISTIKA, I have a question about my product request.",
     "whatsappOrder": "Hello LOGISTIKA, I have a question about my product request. Reference: {orderId}."
+  },
+  "submission": {
+    "INVALID_REQUEST": "Some request details are invalid. Your information is still here. Review the fields and try again.",
+    "INVALID_IMAGE": "A reference image could not be processed. Please choose a valid JPG, PNG or WebP image and try again.",
+    "REQUEST_TOO_LARGE": "The request is too large. Remove some reference images and try again. Your other details are preserved.",
+    "SERVICE_UNAVAILABLE": "We cannot accept your request at the moment. Your details are preserved. Try again or contact support.",
+    "SERVICE_BUSY": "The request service is busy. Please retry this same request in a moment.",
+    "SUBMISSION_TIMEOUT": "We could not confirm your request in time. Your details are preserved. Retry this same request to avoid duplicates.",
+    "SUBMISSION_UNCONFIRMED": "We could not confirm that your request was saved. Your details are preserved. Please retry this same request."
   }
 }

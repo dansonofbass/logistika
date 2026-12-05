@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { POST } from "../../src/app/api/requests/route";
 import { valid } from "../fixture";
 import { orderIdFor } from "../../src/lib/integrations/google-apps-script";
@@ -9,14 +9,22 @@ const req = (value: unknown) =>
     body: JSON.stringify(value),
   });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 describe("request API", () => {
   it("validates before external calls", async () => {
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
-    expect((await POST(req({}))).status).toBe(400);
+    const response = await POST(req({}));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errorCode: "INVALID_REQUEST",
+    });
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("requires explicit configuration", async () => {

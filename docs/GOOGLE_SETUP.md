@@ -1,6 +1,6 @@
 # Existing production Google integration
 
-Use the **existing** Google Apps Script deployment and spreadsheet. Do not create a new spreadsheet, generate another secret, change the notification recipient, or redeploy the local `google-apps-script/Code.gs` file. That file is a legacy reference from the initial scaffold; the live deployment supplied by the owner uses the nested contract documented here.
+The existing Google backend is working and live submissions are verified. Keep the current deployment, Script Properties, credentials, Sheet, folder and notification dropdown unchanged. No Apps Script redeployment is required for the latest frontend/API feedback changes. See [LIVE_SUBMISSION_VERIFICATION.md](LIVE_SUBMISSION_VERIFICATION.md) for the current results; SUBMISSION_REPAIR.md records the earlier historical handoff.
 
 ## Local configuration
 
@@ -57,7 +57,7 @@ npm run verify:google
 
 This is an explicit **live** test. It uses the actual browser form and real API, submits a clearly labeled `LOGISTIKA INTEGRATION TEST — DO NOT FULFILL` request with two items and one synthetic image, and invokes the backend's existing owner email notification. It does not call Google directly from the browser or send any credentials to the browser.
 
-The attempt is saved before sending to ignored `test-results/google-live-attempt.json`; rerunning the command reuses the same key and body. A successful run also retries the identical body once and requires the backend to report the same order ID and `duplicate: true`. Do not delete the marker or create a new key while the result is uncertain. The script does not print secrets, raw upstream error responses, or redirect tokens.
+The attempt is saved before sending to ignored `.local-verification/google-single.json`; rerunning the command reuses the same key and body. A successful run also retries the identical body once and requires the backend to report the same order ID and `duplicate: true`. Do not delete the marker or create a new key while the result is uncertain. The script does not print secrets, raw upstream error responses, or redirect tokens.
 
 Independently verify the resulting order ID in the **existing** spreadsheet:
 

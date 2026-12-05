@@ -13,6 +13,7 @@ import Footer from "@/components/layout/Footer";
 import SuccessScreen from "./SuccessScreen";
 import FormFeedback, { SubmissionSpinner } from "./FormFeedback";
 import ProductImagePreview from "./ProductImagePreview";
+import { submissionErrorCode } from "@/lib/validation/submission-errors";
 const product = () => ({
   name: "",
   quantity: 1,
@@ -183,41 +184,54 @@ export default function RequestForm() {
       if (invalid) form.setFocus(invalid);
     }
   };
-  const submit = form.handleSubmit(async (data) => {
-    if (inFlight.current || confirmation) return;
-    inFlight.current = true;
-    // After an uncertain response, retry the identical payload and random key.
-    // Editing is locked until persistence is confirmed or preflight rejects it.
-    attemptedBody.current ??= JSON.stringify(data);
-    setSubmissionLocked(true);
-    setError("");
-    try {
-      const res = await fetch("/api/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: attemptedBody.current,
-        signal: AbortSignal.timeout(55_000),
-      });
-      const result = await res.json();
-      if (
-        !res.ok ||
-        result.ok !== true ||
-        result.persisted !== true ||
-        typeof result.orderId !== "string"
-      ) {
-        if ([400, 413, 415, 503].includes(res.status)) {
-          attemptedBody.current = null;
-          setSubmissionLocked(false);
+  const submit = form.handleSubmit(
+    async (data) => {
+      if (inFlight.current || confirmation) return;
+      inFlight.current = true;
+      // After an uncertain response, retry the identical payload and random key.
+      // Editing is locked until persistence is confirmed or preflight rejects it.
+      attemptedBody.current ??= JSON.stringify(data);
+      setSubmissionLocked(true);
+      setError("");
+      try {
+        const res = await fetch("/api/requests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: attemptedBody.current,
+          signal: AbortSignal.timeout(55_000),
+        });
+        const result = await res.json();
+        if (
+          !res.ok ||
+          result.ok !== true ||
+          result.persisted !== true ||
+          typeof result.orderId !== "string"
+        ) {
+          if ([400, 413, 415, 503].includes(res.status)) {
+            attemptedBody.current = null;
+            setSubmissionLocked(false);
+          }
+          setError(t(`submission.${submissionErrorCode(result.errorCode)}`));
+          return;
         }
-        throw Error();
+        setConfirmation({
+          orderId: result.orderId,
+          mock: Boolean(result.mock),
+        });
+      } catch (error) {
+        setError(
+          t(
+            `submission.${error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name) ? "SUBMISSION_TIMEOUT" : "SUBMISSION_UNCONFIRMED"}`,
+          ),
+        );
+      } finally {
+        inFlight.current = false;
       }
-      setConfirmation({ orderId: result.orderId, mock: Boolean(result.mock) });
-    } catch {
-      setError(t("submitError"));
-    } finally {
-      inFlight.current = false;
-    }
-  });
+    },
+    () => {
+      setError(t("validation"));
+    },
+  );
   const upload = async (
     index: number,
     files: FileList | null,

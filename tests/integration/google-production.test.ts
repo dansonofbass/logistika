@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
 import { POST } from "../../src/app/api/requests/route";
 import { orderIdFor } from "../../src/lib/integrations/google-apps-script";
+import { diagnoseGoogleBackend } from "../../src/lib/integrations/google-apps-script";
 import { valid } from "../fixture";
 
 const URL = "https://script.google.com/macros/s/test-deployment/exec";
@@ -21,6 +22,7 @@ const saved = (patch = {}) =>
     ...patch,
   });
 beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
   vi.stubEnv("GOOGLE_APPS_SCRIPT_URL", URL);
   vi.stubEnv("GOOGLE_APPS_SCRIPT_SECRET", SECRET);
   vi.stubEnv("LOCAL_MOCK_MODE", "false");
@@ -32,6 +34,115 @@ afterEach(() => {
 });
 
 describe("existing production contract", () => {
+  it("retains allowlisted error details from a backend without the optional version marker", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ ok: false, code: "BUSY", stage: "acquire_lock" }),
+        ),
+    );
+    const response = await POST(req(valid));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      errorCode: "SERVICE_BUSY",
+      retryable: true,
+    });
+    expect(JSON.parse(vi.mocked(console.error).mock.calls[0][0])).toMatchObject(
+      { backendCode: "BUSY", stage: "acquire_lock" },
+    );
+  });
+  it.each(["Pending", "Failed", "Sending"])(
+    "preserves confirmed persistence when notification is %s",
+    async (notificationStatus) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(saved({ notificationStatus })),
+      );
+      const response = await POST(req(valid));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        ok: true,
+        persisted: true,
+        notificationStatus:
+          notificationStatus === "Sending" ? "Pending" : notificationStatus,
+      });
+    },
+  );
+  it("normalizes a formatted international number to the backend E.164 format", async () => {
+    const fetcher = vi.fn().mockResolvedValue(saved());
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      (await POST(req({ ...valid, phone: "+1 (213) 373-4253" }))).status,
+    ).toBe(200);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).customer.phone).toBe(
+      "+12133734253",
+    );
+  });
+  it("records an allowlisted exact backend operation only in server logs", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          ok: false,
+          persisted: false,
+          backendVersion: "LG_BACKEND_20261205_2",
+          code: "DRIVE_ACCESS_FAILED",
+          stage: "open_upload_folder",
+          error: `private ${SECRET}`,
+        }),
+      ),
+    );
+    const response = await POST(req(valid));
+    expect(response.status).toBe(502);
+    const body = await response.text();
+    expect(body).not.toContain("open_upload_folder");
+    expect(body).not.toContain(SECRET);
+    const log = JSON.parse(vi.mocked(console.error).mock.calls[0][0]);
+    expect(log).toMatchObject({
+      backendCode: "DRIVE_ACCESS_FAILED",
+      stage: "open_upload_folder",
+    });
+    expect(JSON.stringify(log)).not.toContain(SECRET);
+  });
+  it("does not infer a cause from the unversioned generic deployment response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          ok: false,
+          error: "Could not process request. Retry with same order ID.",
+        }),
+      ),
+    );
+    expect((await POST(req(valid))).status).toBe(502);
+    expect(JSON.parse(vi.mocked(console.error).mock.calls[0][0])).toMatchObject(
+      {
+        backendCode: "BACKEND_UNSPECIFIED",
+        stage: "unknown",
+        backendVersion: "unversioned",
+      },
+    );
+  });
+  it("supports an authenticated read-only diagnostic with no order or image body", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      Response.json({
+        ok: true,
+        diagnostic: true,
+        backendVersion: "LG_BACKEND_20261205_2",
+        spreadsheet: "accessible",
+        drive: "accessible_private",
+        notification: "configured",
+      }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    expect((await diagnoseGoogleBackend()).diagnostic).toBe(true);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+      secret: SECRET,
+      action: "diagnose",
+    });
+  });
   it("preserves a valid existing order ID rather than generating a replacement", async () => {
     const original = `LG-${valid.idempotencyKey.replaceAll("-", "").toUpperCase()}`;
     const fetcher = vi.fn().mockResolvedValue(saved({ orderId: original }));

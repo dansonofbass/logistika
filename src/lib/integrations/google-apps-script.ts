@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parsePhoneNumber } from "libphonenumber-js";
 import type { RequestData } from "@/lib/validation/request";
 
 export const GOOGLE_TIMEOUT_MS = 45_000;
@@ -7,7 +8,12 @@ export const MAX_REQUEST_BYTES = 3_000_000;
 export class GoogleIntegrationError extends Error {
   constructor(
     public readonly code:
-      "CONFIGURATION" | "RESPONSE" | "TIMEOUT" | "UNAVAILABLE",
+      "CONFIGURATION" | "RESPONSE" | "TIMEOUT" | "UNAVAILABLE" | "BACKEND",
+    public readonly diagnostic?: {
+      backendCode: string;
+      stage: string;
+      backendVersion: string;
+    },
   ) {
     super(code);
   }
@@ -27,7 +33,7 @@ export function toGooglePayload(data: RequestData, secret: string) {
       name: data.name,
       businessName: data.business,
       email: data.email,
-      phone: data.phone,
+      phone: parsePhoneNumber(data.phone)?.number ?? data.phone,
       preferredContact: data.contact.toLowerCase(),
     },
     delivery: {
@@ -141,12 +147,73 @@ async function readJson(response: Response, signal: AbortSignal) {
     throw new GoogleIntegrationError("RESPONSE");
   }
 }
-export async function submitToGoogle(data: RequestData) {
+const backendFailureSchema = z.object({
+  ok: z.literal(false),
+  code: z
+    .enum([
+      "API_SECRET_CONFIGURATION",
+      "AUTH_FAILED",
+      "SCRIPT_PROPERTIES_FAILED",
+      "SPREADSHEET_ACCESS_FAILED",
+      "SHEET_READ_FAILED",
+      "SHEET_MISSING",
+      "SHEET_HEADERS_MISMATCH",
+      "UPLOAD_FOLDER_CONFIGURATION",
+      "DRIVE_ACCESS_FAILED",
+      "UPLOAD_FOLDER_NOT_PRIVATE",
+      "DRIVE_WRITE_FAILED",
+      "IMAGE_INVALID",
+      "IMAGE_SIZE_LIMIT",
+      "IMAGE_SIGNATURE_INVALID",
+      "SHEETS_WRITE_FAILED",
+      "VALIDATION_FAILED",
+      "REQUEST_SIZE_LIMIT",
+      "JSON_INVALID",
+      "BUSY",
+      "INTERNAL_ERROR",
+      "BACKEND_UNSPECIFIED",
+    ])
+    .catch("BACKEND_UNSPECIFIED"),
+  stage: z
+    .enum([
+      "authenticate",
+      "read_properties",
+      "open_spreadsheet",
+      "read_sheet",
+      "check_headers",
+      "open_upload_folder",
+      "check_folder_privacy",
+      "save_image",
+      "decode_image",
+      "validate_image",
+      "save_children",
+      "commit_order",
+      "validate_order",
+      "read_request",
+      "parse_request",
+      "acquire_lock",
+      "internal",
+      "unknown",
+    ])
+    .catch("unknown"),
+  backendVersion: z
+    .enum(["LG_BACKEND_20261205_2", "unversioned"])
+    .catch("unversioned"),
+});
+function throwIfBackendRejected(value: unknown) {
+  const error = backendFailureSchema.safeParse(value);
+  if (error.success)
+    throw new GoogleIntegrationError("BACKEND", {
+      backendCode: error.data.code,
+      stage: error.data.stage,
+      backendVersion: error.data.backendVersion,
+    });
+}
+async function googleJson(payload: Record<string, unknown>): Promise<unknown> {
   const initialUrl = endpoint(process.env.GOOGLE_APPS_SCRIPT_URL);
   const secret = process.env.GOOGLE_APPS_SCRIPT_SECRET;
   if (!secret?.trim()) throw new GoogleIntegrationError("CONFIGURATION");
-  const payload = toGooglePayload(data, secret),
-    body = JSON.stringify(payload);
+  const body = JSON.stringify({ ...payload, secret });
   if (Buffer.byteLength(body) > MAX_REQUEST_BYTES)
     throw new GoogleIntegrationError("RESPONSE");
   const signal = AbortSignal.timeout(GOOGLE_TIMEOUT_MS);
@@ -172,7 +239,6 @@ export async function submitToGoogle(data: RequestData) {
       const nextUrl = contentServiceDestination(location, currentUrl);
       await response.body?.cancel();
       currentUrl = nextUrl;
-      // A ContentService redirect is GET-only: never forward the secret/body.
       response = await fetch(currentUrl, {
         method: "GET",
         redirect: "manual",
@@ -180,25 +246,7 @@ export async function submitToGoogle(data: RequestData) {
         cache: "no-store",
       });
     }
-    const parsed = responseSchema.safeParse(await readJson(response, signal));
-    if (!parsed.success || parsed.data.orderId !== payload.orderId)
-      throw new GoogleIntegrationError("RESPONSE");
-    const status = parsed.data.notificationStatus?.toLowerCase();
-    const notificationStatus =
-      status === "sent"
-        ? "Sent"
-        : status === "failed"
-          ? "Failed"
-          : status === "pending"
-            ? "Pending"
-            : "Unknown";
-    return {
-      ok: true as const,
-      persisted: true as const,
-      orderId: payload.orderId,
-      duplicate: parsed.data.duplicate ?? false,
-      notificationStatus,
-    };
+    return await readJson(response, signal);
   } catch (error) {
     if (
       signal.aborted ||
@@ -209,4 +257,45 @@ export async function submitToGoogle(data: RequestData) {
     if (error instanceof GoogleIntegrationError) throw error;
     throw new GoogleIntegrationError("UNAVAILABLE");
   }
+}
+export async function submitToGoogle(data: RequestData) {
+  const payload = toGooglePayload(data, "");
+  const value = await googleJson(payload);
+  throwIfBackendRejected(value);
+  const parsed = responseSchema.safeParse(value);
+  if (!parsed.success || parsed.data.orderId !== payload.orderId)
+    throw new GoogleIntegrationError("RESPONSE");
+  const status = parsed.data.notificationStatus?.toLowerCase();
+  const notificationStatus =
+    status === "sent"
+      ? "Sent"
+      : status === "failed"
+        ? "Failed"
+        : ["pending", "sending"].includes(status ?? "")
+          ? "Pending"
+          : "Unknown";
+  return {
+    ok: true as const,
+    persisted: true as const,
+    orderId: payload.orderId,
+    duplicate: parsed.data.duplicate ?? false,
+    notificationStatus,
+  };
+}
+// Server-only, authenticated, read-only probe. Not exposed by the public RFQ API.
+export async function diagnoseGoogleBackend() {
+  const value = await googleJson({ action: "diagnose" });
+  throwIfBackendRejected(value);
+  const result = z
+    .object({
+      ok: z.literal(true),
+      diagnostic: z.literal(true),
+      backendVersion: z.literal("LG_BACKEND_20261205_2"),
+      spreadsheet: z.literal("accessible"),
+      drive: z.enum(["accessible_private", "not_configured"]),
+      notification: z.enum(["configured", "not_configured"]),
+    })
+    .safeParse(value);
+  if (!result.success) throw new GoogleIntegrationError("RESPONSE");
+  return result.data;
 }

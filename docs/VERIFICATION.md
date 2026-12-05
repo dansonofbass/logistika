@@ -1,3 +1,5 @@
+> Current live outcome: both real submission cases succeeded. See [LIVE_SUBMISSION_VERIFICATION.md](LIVE_SUBMISSION_VERIFICATION.md). Earlier failure/deployment observations below are historical.
+
 # Verification status
 
 Verified locally on December 5, 2026 with Node 24 and the locked npm dependencies.
@@ -6,8 +8,8 @@ Verified locally on December 5, 2026 with Node 24 and the locked npm dependencie
 | --- | --- |
 | ESLint | Passed |
 | TypeScript | Passed after the production build regenerated route types |
-| Vitest | 81 tests passed across 7 files |
-| Playwright Chromium | 29 tests passed, plus a focused invalid-field focus check |
+| Vitest | 115 tests passed across 8 files |
+| Playwright Chromium | 34 tests passed |
 | Next.js production build | Passed |
 | Dependency audit | Zero reported vulnerabilities after upgrading sharp |
 | Branding generation | Generated ICO and 16/32/48/180/192/512 PNG sizes from approved favicon |
@@ -37,3 +39,8 @@ The pasted deployed doPost logs its actual exception with `console.error("Submis
 No confirmed Orders or OrderItems persistence, no confirmed Drive image, no confirmed owner notification, and no real duplicate response were obtained. The script's current source or its execution error is needed for further diagnosis. Browser/desktop access to Apps Script logs was unavailable in this environment. The local legacy Code.gs was not redeployed, and no new spreadsheet, secret, or provider was introduced. The live test marker is retained under ignored `test-results/google-live-attempt.json` for safe retry.
 
 Google permissions, successful storage, actual quota behavior, owner inbox delivery, and Vercel deployment remain unverified. After the existing backend error is resolved, rerun the saved attempt and independently check the same order ID in the three tabs and owner inbox as described in GOOGLE_SETUP.md.
+
+
+## Current real-submission repair
+
+See [SUBMISSION_REPAIR.md](SUBMISSION_REPAIR.md) for the latest live result, corrected production code and required update of the same deployment. Older observations above are historical.
