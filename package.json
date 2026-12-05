@@ -1,0 +1,41 @@
+{
+  "name": "logistika",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "branding": "node scripts/branding.mjs",
+    "verify:google": "node scripts/verify-google.mjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.0.0",
+    "libphonenumber-js": "^1.12.0",
+    "next": "^16.5.0",
+    "next-intl": "^4.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-hook-form": "^7.0.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.5.0",
+    "jsdom": "^31.0.1",
+    "prettier": "^3.10.2",
+    "tsx": "^4.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

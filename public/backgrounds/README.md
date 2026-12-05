@@ -1,0 +1,1 @@
+Place approved WebP backgrounds in desktop/ and mobile/. Register actual files in src/config/backgrounds.ts; the arrays are empty until assets are supplied. Suggested filenames: slide-01.webp, slide-02.webp, slide-03.webp. Any number of slides is supported.
